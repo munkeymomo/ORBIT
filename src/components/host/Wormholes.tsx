@@ -1,4 +1,4 @@
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, ExternalLink } from 'lucide-react';
 import { useOrbit } from '../../store/store';
 import type { Also, VerseInfo } from '../../host/types';
 import { offeredVerses } from '../../host/verses';
@@ -28,11 +28,23 @@ export function wormholeText(a: Also, verses: Map<string, VerseInfo>, shown?: st
   return { name, plain: v?.plain ?? '', note: a.note ?? '', offered: !!v, here, head: here ? 'Go to where it lives' : name };
 }
 
+/** A wormhole that leads to a page of the host's own, and what its row says. */
+export const opensPage = (a: Also) => (a.open ? a.open.label || 'Open' : '');
+/** Can it be followed: a page always, a place when its verse is offered. */
+export const canFollow = (a: Also, verses: Map<string, VerseInfo>) => !!a.open || verses.has(a.verse);
+/** What a menu says for one. */
+export function wormholeLine(a: Also, verses: Map<string, VerseInfo>, shown?: string) {
+  const t = wormholeText(a, verses, shown);
+  const rest = t.note || (a.open || t.here ? '' : t.plain);
+  return `${opensPage(a) || t.head}${rest ? ` — ${rest}` : ''}`;
+}
+
 /** "Wormholes": one row per `also` entry; a row flies to the same record in that verse. */
 export function Wormholes({ also, title = 'Wormholes' }: { also?: Also[]; title?: string }) {
   const verses = useOfferedVerses();
   const shown = useOrbit((s) => s.host?.shown);
   const follow = useOrbit((s) => s.followWormhole);
+  const openInHost = useOrbit((s) => s.openInHost);
   const list = (also ?? []).filter((a) => a && typeof a.verse === 'string');
   if (!list.length) return null;
   return (
@@ -42,8 +54,28 @@ export function Wormholes({ also, title = 'Wormholes' }: { also?: Also[]; title?
         {list.map((a, i) => {
           const t = wormholeText(a, verses, shown);
           const here = t.here;
+          const key = `${a.verse}-${a.object ?? a.system ?? a.galaxy ?? ''}-${i}`;
+          if (a.open) {
+            const label = opensPage(a);
+            return (
+              <li key={key} className="flex items-stretch gap-1">
+                <button onClick={() => openInHost(a.open)} title={label} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-[#b18cff]/50 bg-[#b18cff]/10 px-3 py-2 text-left hover:border-[#b18cff] hover:bg-[#b18cff]/20">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium">{label}</span>
+                    {t.note && <span className="block truncate text-xs text-muted">{t.note}</span>}
+                  </span>
+                  <ExternalLink size={15} className="shrink-0 text-faint" />
+                </button>
+                {t.offered && (a.galaxy || a.system || a.object) && (
+                  <button onClick={() => void follow(a)} title={`Show it in ${t.name}`} aria-label={`Show it in ${t.name}`} className="flex w-9 shrink-0 items-center justify-center rounded-xl border border-line text-[#c9b3ff] hover:border-[#b18cff]/60 hover:bg-surface-2">
+                    <WormholeMark size={15} />
+                  </button>
+                )}
+              </li>
+            );
+          }
           return (
-            <li key={`${a.verse}-${a.object ?? a.system ?? a.galaxy ?? ''}-${i}`}>
+            <li key={key}>
               <button
                 disabled={!t.offered}
                 onClick={() => void follow(a)}

@@ -6,7 +6,7 @@ import type { HostRef, Task } from '../../types';
 import type { Also, Attachment, Beacon, Collection, Family, HostAction } from '../../host/types';
 import type { ItemPlanet } from '../../host/adapt';
 import { findItem, shownExtras, shownGroups, shownProjects } from '../../store/shown';
-import { useOfferedVerses, WormholeMark, Wormholes, wormholeText } from '../host/Wormholes';
+import { canFollow, useOfferedVerses, WormholeMark, Wormholes, wormholeLine } from '../host/Wormholes';
 import { useAbilities } from '../../host/useAbilities';
 import { may } from '../../host/caps';
 import { CLUTTER } from '../universe/space';
@@ -57,7 +57,8 @@ export function WormholeMenu({ also, label }: { also?: Also[]; label: string }) 
   const verses = useOfferedVerses();
   const follow = useOrbit((s) => s.followWormhole);
   const shown = useOrbit((s) => s.host?.shown);
-  const holes = (also ?? []).filter((a) => verses.has(a.verse));
+  const openInHost = useOrbit((s) => s.openInHost);
+  const holes = (also ?? []).filter((a) => canFollow(a, verses));
   if (!holes.length) return null;
   return (
     <Menu
@@ -68,10 +69,11 @@ export function WormholeMenu({ also, label }: { also?: Also[]; label: string }) 
           <WormholeMark size={13} />
         </IconButton>
       )}
-      items={holes.map((a) => {
-        const t = wormholeText(a, verses, shown);
-        return { label: `${t.head}${t.note ? ` — ${t.note}` : ''}`, icon: <WormholeMark size={13} />, onSelect: () => void follow(a) };
-      })}
+      items={holes.map((a) => ({
+        label: wormholeLine(a, verses, shown),
+        icon: a.open ? <ExternalLink size={13} /> : <WormholeMark size={13} />,
+        onSelect: () => (a.open ? openInHost(a.open) : void follow(a)),
+      }))}
     />
   );
 }

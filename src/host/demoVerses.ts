@@ -243,7 +243,10 @@ function notesVerse(now: number): Verse {
       size: 9,
       ring: 0.8,
       attachments: [paper('n-bed-sketch', 'doc', 'Bed layout sketch', { flag: 'changed' }), thing('i-tomato', 'plant', 'Tomato ‘Gardener’s Delight’'), thing('i-potato', 'plant', 'Seed potatoes')],
-      also: [{ verse: 'main', galaxy: 'g-garden', system: 's-beds', note: 'the plan it is for' }],
+      also: [
+        { verse: 'things', galaxy: 'g-garden', system: 'th-gd-plants', note: 'the plants in the plan', open: { kind: 'compare', id: 'i-tomato,i-potato', label: 'Compare these 2 plants' } },
+        { verse: 'main', galaxy: 'g-garden', system: 's-beds', note: 'the plan it is for' },
+      ],
     }),
     note('n-pond', 'nt-gd-diary', 'Pond liner ideas', { size: 2, ring: 0.1 }),
     note('n-frost', 'nt-gd-diary', 'Frost dates, last five years', { size: 1, ring: 1, state: 'archived' }),

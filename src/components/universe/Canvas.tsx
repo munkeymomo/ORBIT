@@ -19,7 +19,7 @@ import type { Group } from '../../types';
 import { verseSwitch } from '../../host/verses';
 import { arrowCurves, placeArrowChips, planetSpots, starBoxes, type PlacedChip } from './arrows';
 import { VerseBar } from './VerseBar';
-import { useOfferedVerses, WormholeMark, wormholeText } from '../host/Wormholes';
+import { canFollow, useOfferedVerses, WormholeMark, wormholeLine } from '../host/Wormholes';
 import { placeGalaxyLabels, type GalaxyLabelSpot } from './galaxyLabels';
 import { BodyMenu, type BodyMenuItem } from './BodyMenu';
 import { findInSky } from './found';
@@ -2594,7 +2594,7 @@ function MoonChips({
     >
       {shown.map((m) => {
         const hex = m.flag === 'changed' ? '#f2766b' : (families[m.family]?.color ?? '#c9d2ee');
-        const holes = (m.also ?? []).filter((a: Also) => verses.has(a.verse));
+        const holes = (m.also ?? []).filter((a: Also) => canFollow(a, verses));
         return (
           <div key={m.id} role="listitem" className={cx('flex min-w-0 items-center gap-1', left && 'flex-row-reverse')} style={{ maxWidth: maxW }}>
             <button
@@ -2618,10 +2618,11 @@ function MoonChips({
                     <WormholeMark size={13} />
                   </button>
                 )}
-                items={holes.map((a: Also) => {
-                  const t = wormholeText(a, verses, onScreen);
-                  return { label: `${t.head}${t.note ? ` — ${t.note}` : t.plain && !t.here ? ` — ${t.plain}` : ''}`, icon: <WormholeMark size={13} />, onSelect: () => void follow(a) };
-                })}
+                items={holes.map((a: Also) => ({
+                  label: wormholeLine(a, verses, onScreen),
+                  icon: a.open ? <ExternalLink size={13} /> : <WormholeMark size={13} />,
+                  onSelect: () => (a.open ? openInHost(a.open) : void follow(a)),
+                }))}
               />
             )}
           </div>

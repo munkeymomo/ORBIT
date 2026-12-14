@@ -252,6 +252,13 @@ verse and lands on the most precise target that verse has: `object` (a task or i
 its system; an attachment id: the item holding it), else `system`, else `galaxy`, else the whole verse — and when
 the most precise one given is not there, a toast says so. When the target verse is the one already on screen (a ghost's way home), the row reads "Go to where it lives" and following it only selects and flies, with no verse switch or crossfade. The galaxy switcher is itself the galaxy wormhole.
 
+An entry may also carry `open: { kind, id, label }`: the wormhole then leads to a page of the host's own, with
+whatever the host packed into the id (which things, from where, for what). Its row says the `label` ("Compare these
+three") with the `note` under it, and following it calls `host.open()`, as anything else that opens does. A place
+given with it (`galaxy`, `system` or `object`) is the second way: a small swirl beside the row flies there. `verse` is
+still required: it is where the thing belongs, and an entry with an `open` is followed even when that verse is not
+offered.
+
 ## Portals
 
 A system with `portal: { verse, label? }` leads to another verse. It is drawn as a violet swirl (not a star) with a

@@ -3,7 +3,7 @@ import { createFakeHost } from '../../src/host/fakeHost';
 import { createOrbitStore } from '../../src/store/store';
 import { MemoryAdapter } from '../../src/data/storage';
 import { errorMessage } from '../../src/lib/errors';
-import { wormholeText } from '../../src/components/host/Wormholes';
+import { canFollow, wormholeLine, wormholeText } from '../../src/components/host/Wormholes';
 
 /*
  * Stage 5: planets that are records (items), several verses, wormholes, portals and host actions.
@@ -583,6 +583,15 @@ describe('wormholes', () => {
     expect(h.s().selection).toEqual({ type: 'item', id: 'i-drill' });
     expect(h.s().flight).toMatchObject({ kind: 'system', id: 'th-ws-tools', instant: false });
   });
+  it('a wormhole that opens a page says what it does, and is followed even when its verse is not offered', () => {
+    const verses = new Map([['things', { id: 'things', name: 'Things', plain: 'Tools & materials', legend: '', editable: false }]]);
+    const a = { verse: 'things', note: 'the plants in the plan', open: { kind: 'compare', id: 'a,b', label: 'Compare these 2 plants' } };
+    expect(wormholeLine(a, verses, 'notes')).toBe('Compare these 2 plants — the plants in the plan');
+    expect(canFollow(a, new Map())).toBe(true);
+    expect(canFollow({ verse: 'things' }, new Map())).toBe(false);
+    expect(wormholeLine({ verse: 'things', note: 'in Things' }, verses, 'notes')).toBe('Things — in Things');
+  });
+
   it('words a wormhole: "Go to where it lives" when its verse is the one on screen, else the verse name', () => {
     const verses = new Map([['things', { id: 'things', name: 'Things', plain: 'Tools & materials', legend: '', editable: false }]]);
     const a = { verse: 'things', object: 'i-drill', note: 'its home: Workshop tools' };

@@ -37,6 +37,11 @@ export interface Also {
   system?: string;
   object?: string;
   note?: string;
+  /**
+   * The wormhole leads to a page of the host's own, with whatever it carries (the host packs that into the id):
+   * following it calls host.open(), and `label` is what the row says. The place above, when given, is the second way.
+   */
+  open?: Open;
 }
 
 /** Something the host does in a dialog of its own, offered as a button: `host.action(id, {verse, galaxy?, system?})`. */
