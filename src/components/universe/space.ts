@@ -13,7 +13,10 @@ import { findFreeSpot, SYSTEM_SPACING } from '../../data/layout';
  */
 
 export const DEEP_SPACE_ID = 'deep-space';
+/** The furthest out, unless the whole universe needs more (`minZoom`). */
 export const MIN_K = 0.04;
+/** The furthest out any sky is ever fitted. */
+const FLOOR_K = 0.004;
 export const MAX_K = 2.6;
 
 /** Zoom thresholds for level of detail. */
@@ -246,11 +249,21 @@ export function fitUniverse(galaxies: GalaxyPlace[], size: Size): View {
   }
   const top = topPad(size) + CLUSTER_ROOM;
   const availW = size.w - PADS.side * 2;
-  const availH = size.h - top - PADS.bottom - UNIVERSE_LABEL_ROOM;
-  const k = clamp(Math.min(availW / Math.max(1, maxX - minX), Math.max(40, availH) / Math.max(1, maxY - minY)), MIN_K, 0.6);
-  const contentH = (maxY - minY) * k + UNIVERSE_LABEL_ROOM;
+  const fitted = (labelRoom: number) =>
+    Math.min(availW / Math.max(1, maxX - minX), Math.max(40, size.h - top - PADS.bottom - labelRoom) / Math.max(1, maxY - minY));
+  // a tall sky too big for the usual furthest zoom has room beside its galaxies, where their names go instead: less is
+  // kept free under them, so the galaxies stay as large as they can
+  const usual = fitted(UNIVERSE_LABEL_ROOM);
+  const labelRoom = usual < MIN_K && usual < availW / Math.max(1, maxX - minX) ? UNIVERSE_LABEL_ROOM / 3 : UNIVERSE_LABEL_ROOM;
+  const k = clamp(fitted(labelRoom), FLOOR_K, 0.6);
+  const contentH = (maxY - minY) * k + labelRoom;
   const y0 = top + Math.max(0, (size.h - top - PADS.bottom - contentH) / 2);
   return { k, x: size.w / 2 - ((minX + maxX) / 2) * k, y: y0 - minY * k };
+}
+
+/** The furthest out the person may zoom: a wide sky fitted whole can need more than `MIN_K`, with some room beyond. */
+export function minZoom(galaxies: GalaxyPlace[], size: Size): number {
+  return Math.min(MIN_K, fitUniverse(galaxies, size).k * 0.4);
 }
 
 /** How much closer than the whole-universe fit a view must be to count as inside a galaxy. */

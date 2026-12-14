@@ -13,14 +13,16 @@ import { useAbilities } from '../../host/useAbilities';
 import type { MoonSet } from '../../host/adapt';
 import { ChangedBadge, ChangedPill, ChangedRim, NotEqual } from './ChangedMark';
 import { changedText } from '../../host/changed';
-import type { Also, Arrow, Beacon, Cluster, Family } from '../../host/types';
+import type { Also, Arrow, Beacon, Cluster, Family, HostAction, Open } from '../../host/types';
 import { buildDepth, TOP, type Depth } from '../../host/depth';
 import type { Group } from '../../types';
 import { verseSwitch } from '../../host/verses';
 import { arrowCurves, placeArrowChips, planetSpots, starBoxes, type PlacedChip } from './arrows';
 import { VerseBar } from './VerseBar';
 import { useOfferedVerses, WormholeMark, wormholeText } from '../host/Wormholes';
-import { galaxyLabelHeight, placeGalaxyLabels } from './galaxyLabels';
+import { placeGalaxyLabels, type GalaxyLabelSpot } from './galaxyLabels';
+import { BodyMenu, type BodyMenuItem } from './BodyMenu';
+import { findInSky } from './found';
 import {
   buildSpace,
   galaxyBeaconSpot,
@@ -36,7 +38,7 @@ import {
   interpolateView,
   LOD,
   MAX_K,
-  MIN_K,
+  minZoom,
   screenToWorld,
   type GalaxyPlace,
   type Size,
@@ -202,7 +204,10 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
   const projectOf = (id: string) => (orbit().host?.sky?.projects ?? orbit().projects).find((p) => p.id === id);
   const galaxies = useMemo(
     () => {
-      const built = buildSpace(shownModel, shownGroups, deepSpace, dim, spaceDrag, extras);
+      const q = filter.query.trim().toLowerCase();
+      // a galaxy whose own name matches the highlight stays lit, whatever it holds
+      const named = new Set(q ? groups.filter((g) => g.name.toLowerCase().includes(q)).map((g) => g.id) : []);
+      const built = buildSpace(shownModel, shownGroups, deepSpace, dim, spaceDrag, extras).map((g) => (named.has(g.id) ? { ...g, matches: true } : g));
       if (!depth.deep) return built;
       // a closed group stands for what is inside it: something that changed there, or that matches the highlight
       // or a filter, is still seen from outside
@@ -214,13 +219,13 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
           ...g,
           changed: within.reduce((n, pv) => n + (pv.changed?.moons ?? 0), 0),
           changedPlanets: within.reduce((n, pv) => n + (pv.changed?.planets.length ?? 0), 0),
-          matches: !dim || within.some((pv) => pv.matches),
+          matches: !dim || named.has(g.id) || within.some((pv) => pv.matches) || [...inside].some((id) => named.has(id)),
           hasActive: within.some((pv) => pv.hasActive),
         };
       });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [shownModel, shownGroups, deepSpace, dim, extras, depth, model, drag?.kind, drag?.id, drag && 'wx' in drag ? drag.wx : drag?.x, drag && 'wy' in drag ? drag.wy : drag?.y],
+    [shownModel, shownGroups, deepSpace, dim, filter.query, groups, extras, depth, model, drag?.kind, drag?.id, drag && 'wx' in drag ? drag.wx : drag?.x, drag && 'wy' in drag ? drag.wy : drag?.y],
   );
   const galaxiesRef = useRef(galaxies);
   galaxiesRef.current = galaxies;
@@ -462,7 +467,7 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
     (factor: number, sx?: number, sy?: number, animate = false) => {
       const v = viewRef.current;
       if (!v) return;
-      const k = clamp(v.k * factor, MIN_K, MAX_K);
+      const k = clamp(v.k * factor, minZoom(galaxiesRef.current, sizeRef.current), MAX_K);
       const cx = sx ?? sizeRef.current.w / 2;
       const cy = sy ?? sizeRef.current.h / 2;
       const next = { k, x: cx - (cx - v.x) * (k / v.k), y: cy - (cy - v.y) * (k / v.k) };
@@ -609,7 +614,7 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
       const d = Math.hypot(a.x - b.x, a.y - b.y);
       const mx = (a.x + b.x) / 2 - rect.left;
       const my = (a.y + b.y) / 2 - rect.top;
-      const k = clamp(g.v.k * (d / (g.dist || d)), MIN_K, MAX_K);
+      const k = clamp(g.v.k * (d / (g.dist || d)), minZoom(galaxiesRef.current, sizeRef.current), MAX_K);
       const wx = (g.mx! - g.v.x) / g.v.k;
       const wy = (g.my! - g.v.y) / g.v.k;
       manual({ k, x: mx - wx * k, y: my - wy * k });
@@ -818,6 +823,7 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
     [],
   );
 
+  const selectedPlanet = selection?.type === 'task' || selection?.type === 'item' ? selection.id : null;
   const onStarClick = (s: SystemPlace) => {
     if (suppressClick.current) return;
     if (ctx.system?.pv.project.id === s.pv.project.id) {
@@ -840,11 +846,31 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
     requestPanelSection(projectId, 'belt');
     select({ type: 'project', id: projectId });
   };
-  const onPlanetClick = (s: SystemPlace, taskId: string) => {
+  /** The planet last clicked: its panel moves the sky under a second click, so a double click is told by the first. */
+  const lastPlanet = useRef<{ open?: Open; at: number } | null>(null);
+  /** A planet clicked: true when it was opened instead (the keyboard's Enter on the one already selected). */
+  const openedAgain = (id: string, open: Open | undefined, e: React.MouseEvent) => {
+    lastPlanet.current = { open, at: performance.now() };
+    if (!open || e.detail !== 0 || selectedPlanet !== id) return false;
+    useOrbit.getActions().openInHost(open);
+    return true;
+  };
+  useEffect(() => {
+    const twice = () => {
+      const p = lastPlanet.current;
+      lastPlanet.current = null;
+      if (p?.open && performance.now() - p.at < 700) useOrbit.getActions().openInHost(p.open);
+    };
+    document.addEventListener('dblclick', twice);
+    return () => document.removeEventListener('dblclick', twice);
+  }, []);
+  const onPlanetClick = (s: SystemPlace, taskId: string, e: React.MouseEvent) => {
+    if (openedAgain(taskId, s.pv.tasks.find((t) => t.task.id === taskId)?.task.host?.open, e)) return;
     select({ type: 'task', id: taskId });
     if (ctx.system?.pv.project.id !== s.pv.project.id) flyTo({ kind: 'system', id: s.pv.project.id });
   };
-  const onItemClick = (s: SystemPlace, itemId: string) => {
+  const onItemClick = (s: SystemPlace, itemId: string, e: React.MouseEvent) => {
+    if (openedAgain(itemId, s.pv.items.find((i) => i.item.id === itemId)?.item.open, e)) return;
     select({ type: 'item', id: itemId });
     if (ctx.system?.pv.project.id !== s.pv.project.id) flyTo({ kind: 'system', id: s.pv.project.id });
   };
@@ -855,13 +881,87 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
   };
   const [hovered, setHovered] = useState<string | null>(null);
 
+  /* ---------- the menu of a galaxy, a star or a planet ---------- */
+
+  const [menu, setMenu] = useState<{ title: string; x: number; y: number; items: BodyMenuItem[] } | null>(null);
+  const bodyMenu = (el: HTMLElement): { title: string; items: BodyMenuItem[] } | null => {
+    const { openInHost, hostAction } = useOrbit.getActions();
+    const ids = el.dataset;
+    const verse = host?.shown ?? '';
+    const openRow = (open?: Open): BodyMenuItem[] => (open && can.hosted ? [{ label: can.openLabel, icon: <ExternalLink size={15} />, onSelect: () => openInHost(open) }] : []);
+    const actionRows = (actions: HostAction[] | undefined, at: Record<string, string>): BodyMenuItem[] =>
+      (actions ?? []).map((a) => ({ label: a.label, onSelect: () => void hostAction(a.id, { verse, ...at }) }));
+    const details = (sel: NonNullable<typeof selection>): BodyMenuItem => ({ label: 'Details', icon: <CircleHelp size={15} />, onSelect: () => select(sel) });
+    const planet = ids.item ?? ids.task;
+    if (planet) {
+      for (const g of galaxies) for (const s of g.systems) {
+        const t = s.pv.tasks.find((x) => x.task.id === planet)?.task;
+        const i = s.pv.items.find((x) => x.item.id === planet)?.item;
+        if (!t && !i) continue;
+        return { title: t?.title ?? i!.title, items: [...openRow(t?.host?.open ?? i?.open), details({ type: t ? 'task' : 'item', id: planet })] };
+      }
+      return null;
+    }
+    const system = ids.system ?? ids.portal ?? ids.portalChip;
+    if (system) {
+      const s = galaxies.flatMap((g) => g.systems).find((x) => x.pv.project.id === system);
+      if (!s) return null;
+      const p = s.pv.project;
+      return {
+        title: p.name,
+        items: [
+          ...openRow(p.host?.open),
+          ...(s.portal ? [{ label: `Go ${s.portal.label && /^go /i.test(s.portal.label) ? s.portal.label.slice(3) : `to ${verses.get(s.portal.verse)?.name ?? s.portal.verse}`}`, icon: <WormholeMark size={15} />, onSelect: () => throughPortal(s) }] : []),
+          ...(ctx.system?.pv.project.id === system ? [] : [{ label: 'Fly to it', icon: <Orbit size={15} />, onSelect: () => flyTo({ kind: 'system', id: system }) }]),
+          details({ type: 'project', id: system }),
+          ...actionRows(p.host?.actions, { system, ...(p.groupId ? { galaxy: p.groupId } : {}) }),
+        ],
+      };
+    }
+    const g = ids.galaxy ? galaxies.find((x) => x.id === ids.galaxy) : undefined;
+    if (!g) return null;
+    return {
+      title: g.name,
+      items: [
+        ...openRow(g.host?.open),
+        ...(g.host?.closed ? [{ label: 'Go in', icon: <Orbit size={15} />, onSelect: () => goScope(g.id) }] : ctx.galaxy?.id === g.id && !ctx.system ? [] : [{ label: 'Fly in', icon: <Orbit size={15} />, onSelect: () => flyTo({ kind: 'galaxy', id: g.id }) }]),
+        ...(g.virtual || g.host?.closed ? [] : [details({ type: 'group', id: g.id })]),
+        ...actionRows(g.host?.actions, { galaxy: g.id }),
+      ],
+    };
+  };
+  const onBodyMenu = (e: React.MouseEvent) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-item],[data-task],[data-portal-chip],[data-portal],[data-system],[data-galaxy]');
+    if (!el || !box.current) return;
+    e.preventDefault();
+    const m = bodyMenu(el);
+    if (!m?.items.length) return;
+    const room = box.current.getBoundingClientRect();
+    // the menu key gives no place (or a corner): the menu opens at the body
+    const r = (el.querySelector('button') ?? el).getBoundingClientRect();
+    const keyed = e.button !== 2;
+    setMenu({ ...m, x: (keyed ? r.left + r.width / 2 : e.clientX) - room.left, y: (keyed ? r.bottom : e.clientY) - room.top });
+  };
+
   /* ---------- render ---------- */
 
   const k = view?.k ?? 1;
   const toS = (wx: number, wy: number) => [wx * k + (view?.x ?? 0), wy * k + (view?.y ?? 0)] as const;
   const onScreen = (sx: number, sy: number, r: number) => sx + r > -40 && sy + r > -40 && sx - r < size.w + 40 && sy - r < size.h + 40;
   const query = filter.query.trim();
-  const selectedPlanet = selection?.type === 'task' || selection?.type === 'item' ? selection.id : null;
+  // what the Highlight box finds in this verse, at any depth: Enter goes from one to the next
+  const found = useMemo(() => findInSky(query, filter.showFinished ? groups : groups.filter((g) => !g.host?.finished), model), [query, groups, filter.showFinished, model]);
+  const [foundAt, setFoundAt] = useState(-1);
+  useEffect(() => setFoundAt(-1), [query, verseShown]);
+  const stepFound = (dir: 1 | -1) => {
+    if (!found.length) return;
+    const i = foundAt < 0 ? (dir === 1 ? 0 : found.length - 1) : (foundAt + dir + found.length) % found.length;
+    const f = found[i];
+    setFoundAt(i);
+    const t: Target = { kind: f.kind, id: f.id };
+    if (reach(t)) flyTo(t);
+    select(f.planet ?? null);
+  };
   // a narrow canvas (e.g. with the detail panel open): the toolbar keeps to one row with icons
   const compact = size.w > 0 && size.w < 1180;
   const mini = minimapSize(size.w);
@@ -911,21 +1011,28 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
     return { ...skyWords, planets };
   }, [skyWords, chips]);
   // the whole universe: galaxies' names and counts never cover each other
+  const spotsBefore = useRef<Map<string, GalaxyLabelSpot>>(undefined);
   const galaxyLabels = useMemo(
-    () =>
-      view && size.w && level === 'universe'
-        ? placeGalaxyLabels(
-            galaxies.map((g) => {
+    () => {
+      if (!view || !size.w || level !== 'universe') return null;
+      const spots = placeGalaxyLabels(
+            galaxies.filter((g) => onScreen(g.x * view.k + view.x, g.y * view.k + view.y, g.r * view.k * 1.2)).map((g) => {
               const [cx, cy] = [g.x * view.k + view.x, g.y * view.k + view.y];
               const counts = galaxyCountText(g) + (g.overdue ? ` · ${g.overdue} overdue` : '') + (g.changed ? ` · ≠ ${changedText(g.changed)}` : '');
               const own = isYours(can.hosted, g);
               const chipW = g.host?.chip ? measureLabel(g.host.chip) + 40 : own ? 80 : 0;
-              return { id: g.id, cx, cy, sr: g.r * view.k, w: Math.max(150, measureGalaxyName(g.name) + 34, measureLabel(counts) + 34, chipW), chip: !!g.host?.chip || own, changed: g.changed > 0 };
+              const nameW = measureGalaxyName(g.name) + 34;
+              const briefW = Math.max(nameW, chipW, g.changed ? 130 : 0);
+              return { id: g.id, cx, cy, sr: g.r * view.k, w: Math.max(briefW, measureLabel(counts) + 34), briefW, nameW, chip: !!g.host?.chip || own, changed: g.changed > 0 };
             }),
-            { w: size.w, h: size.h, top: size.top ?? 76 },
-          )
-        : null,
-    [galaxies, view, size, level, can.hosted],
+            { w: size.w, h: size.h, top: size.top ?? 76, ui },
+            spotsBefore.current,
+          );
+      spotsBefore.current = spots;
+      return spots;
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [galaxies, view, size, level, can.hosted, ui],
   );
 
   return (
@@ -934,13 +1041,14 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
         ref={box}
         tabIndex={0}
         role="application"
-        aria-label={`Universe map, ${level} level. Click a galaxy or star to fly in; Escape goes up a level; square brackets jump to the previous or next; 0 shows everything; arrow keys pan.`}
+        aria-label={`Universe map, ${level} level. Click a galaxy or star to fly in; Escape goes up a level; square brackets jump to the previous or next; 0 shows everything; arrow keys pan; the menu key lists what can be done with the galaxy, star or planet in focus.`}
         onKeyDown={onKeyDown}
         onPointerDown={onBgDown}
         onPointerMove={onBgMove}
         onPointerUp={onBgUp}
         onPointerCancel={onBgUp}
         onDoubleClick={onBgDouble}
+        onContextMenu={onBodyMenu}
         className="absolute inset-0 touch-none overflow-hidden outline-none select-none"
         style={{ cursor: 'grab' }}
       >
@@ -998,11 +1106,9 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
             // a galaxy fitted closer than its whole disc has its rim above the view: its name stays under the toolbar
             const labelBottom = (cyy: number, srr: number) => Math.max(cyy - srr - 6, (size.top ?? 76) + 48);
             // its words never show through the minimap or the zoom control (nor the toolbar's row)
-            const lw = Math.max(universe ? 150 : 90, measureGalaxyName(g.name) + 34, measureLabel(galaxyCountText(g) + (g.changed ? ` · ≠ ${changedText(g.changed)}` : '')) + 34, g.host?.chip ? measureLabel(g.host.chip) + 40 : 0);
-            const lh = universe ? galaxyLabelHeight(!!g.host?.chip || isYours(can.hosted, g), !!spot?.brief, g.changed > 0) : 44;
-            const lx = universe && spot ? (spot.side === 'left' ? spot.x + spot.w - lw : spot.side === 'right' ? spot.x : spot.x + spot.w / 2 - lw / 2) : cx - lw / 2;
-            const ly = universe ? (spot?.y ?? cy + Math.min(sr * 0.92, sr * 0.5 + 70)) : labelBottom(cy, sr) - lh;
-            const under = ui.some((r) => overlaps({ x: lx, y: ly, w: lw, h: lh }, r));
+            // (at the whole universe they are placed clear of them)
+            const lw = Math.max(90, measureGalaxyName(g.name) + 34, g.host?.chip ? measureLabel(g.host.chip) + 40 : 0);
+            const under = !universe && ui.some((r) => overlaps({ x: cx - lw / 2, y: labelBottom(cy, sr) - 44, w: lw, h: 44 }, r));
             return (
               <GalaxyLabel
                 key={g.id}
@@ -1013,6 +1119,9 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
                 y={universe ? (spot?.y ?? cy + Math.min(sr * 0.92, sr * 0.5 + 70)) : labelBottom(cy, sr)}
                 compact={!universe}
                 brief={universe && !!spot?.brief}
+                nameOnly={universe && spot?.form === 'name'}
+                unplaced={universe && !!spot?.hidden}
+                selected={selection?.type === 'group' && selection.id === g.id}
                 yours={isYours(can.hosted, g)}
                 dimmed={dim && !g.matches}
                 inside={ctx.galaxy?.id === g.id}
@@ -1156,7 +1265,7 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
                     selected={selection?.type === 'task' && selection.id === tv.task.id}
                     away={!!ctx.system && ctx.system.pv.project.id !== s.pv.project.id}
                     dimmed={dim && (!s.pv.matches || ((!!query || !!filter.uses || filter.hasChanged) && !tv.matches))}
-                    onClick={() => onPlanetClick(s, tv.task.id)}
+                    onClick={(e) => onPlanetClick(s, tv.task.id, e)}
                     onHover={(on) => setHovered(on ? tv.task.id : null)}
                   />
                 );
@@ -1179,7 +1288,7 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
                     selected={selection?.type === 'item' && selection.id === iv.item.id}
                     away={!!ctx.system && ctx.system.pv.project.id !== s.pv.project.id}
                     dimmed={dim && (!s.pv.matches || ((!!query || filter.hasChanged) && !iv.matches))}
-                    onClick={() => onItemClick(s, iv.item.id)}
+                    onClick={(e) => onItemClick(s, iv.item.id, e)}
                     onHover={(on) => setHovered(on ? iv.item.id : null)}
                   />,
                 );
@@ -1316,6 +1425,8 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
         )}
       </div>
 
+      {menu && <BodyMenu key={`${menu.title}-${menu.x}-${menu.y}`} {...menu} onClose={() => setMenu(null)} />}
+
       {/* ---------- chrome ---------- */}
       <div ref={chrome} data-ui className="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-2 p-3 md:p-4">
       <div className="flex flex-nowrap items-start gap-2">
@@ -1333,11 +1444,25 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
             <input
               value={filter.query}
               onChange={(e) => setFilter({ query: e.target.value })}
-              onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setFilter({ query: '' }))}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.stopPropagation();
+                  setFilter({ query: '' });
+                } else if (e.key === 'Enter') {
+                  e.preventDefault();
+                  stepFound(e.shiftKey ? -1 : 1);
+                }
+              }}
               placeholder="Highlight…"
+              title={query && found.length ? 'Enter goes to the next one, Shift+Enter to the one before' : undefined}
               aria-label="Highlight matching systems and tasks"
               className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-faint"
             />
+            {query && (
+              <span role="status" data-found={found.length} className={cx('tabular shrink-0 text-xs', found.length ? 'text-muted' : 'text-amber')}>
+                {found.length ? (foundAt >= 0 && foundAt < found.length ? `${foundAt + 1}/${found.length}` : found.length) : 'None'}
+              </span>
+            )}
             {filter.query && (
               <button onClick={() => setFilter({ query: '' })} aria-label="Clear" className="text-faint hover:text-text">
                 <X size={15} />
@@ -1518,6 +1643,9 @@ function GalaxyLabel({
   y,
   compact,
   brief = false,
+  nameOnly = false,
+  unplaced = false,
+  selected = false,
   beside,
   yours = false,
   dimmed,
@@ -1536,6 +1664,12 @@ function GalaxyLabel({
   compact: boolean;
   /** Universe level, crowded: the name (and chip) only; the counts show on hover. */
   brief?: boolean;
+  /** Universe level, more crowded still: the name only. */
+  nameOnly?: boolean;
+  /** Universe level, no free place for it: drawn only while it is hovered or has the keyboard. */
+  unplaced?: boolean;
+  /** Its panel is open. */
+  selected?: boolean;
   /** Universe level, label placed beside its galaxy: the words hug the galaxy's side instead of floating in a wide box. */
   beside?: 'left' | 'right';
   /** Hosted: one of ORBIT's own galaxies (the host's carry their own chip). */
@@ -1569,24 +1703,27 @@ function GalaxyLabel({
         dragging ? 'cursor-grabbing' : 'cursor-pointer',
         dropTarget && 'bg-white/10 ring-2 ring-white/60',
         clipped && 'pointer-events-none',
+        unplaced && 'pointer-events-none opacity-0 focus-visible:z-30 focus-visible:bg-[#0b0e1a]/95 focus-visible:opacity-100',
+        selected && 'bg-white/10 ring-1 ring-white/50',
       )}
-      style={{ left: x, top: y, opacity: clipped ? 0 : dimmed ? 0.35 : 1 }}
+      data-unplaced={unplaced || undefined}
+      style={{ left: x, top: y, opacity: clipped ? 0 : unplaced ? undefined : dimmed ? 0.35 : 1 }}
       tabIndex={clipped ? -1 : undefined}
     >
       <span className={cx('block font-display font-semibold tracking-[0.14em] uppercase [text-shadow:0_1px_12px_rgba(0,0,0,.9)]', compact ? 'text-[11px]' : 'text-[15px]')} style={{ color: g.virtual ? '#b8bdcc' : g.hex }}>
         {g.name}
       </span>
-      {g.host?.chip && (
+      {g.host?.chip && !nameOnly && (
         <span className={cx(auto, 'mt-1 flex w-max max-w-[260px] items-center gap-1.5 truncate rounded-full border px-2 py-0.5 font-medium whitespace-nowrap', compact ? 'text-[10px]' : 'text-[11px]')} style={{ borderColor: `${g.hex}88`, color: '#dfe6ff', background: 'rgba(10,12,22,.72)' }}>
           <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: g.hex }} /> {g.host.chip}
         </span>
       )}
-      {yours && (
+      {yours && !nameOnly && (
         <span className={cx(auto, 'mt-1 flex w-max items-center gap-1.5 rounded-full border px-2 py-0.5 font-medium whitespace-nowrap', compact ? 'text-[10px]' : 'text-[11px]')} style={{ borderColor: `${g.hex}66`, color: '#c9d1e8', background: 'rgba(10,12,22,.6)' }}>
           Yours
         </span>
       )}
-      {!compact && brief && g.changed > 0 && <ChangedPill n={g.changed} hook="data-galaxy-changed" className={cx(auto, 'mt-1 flex w-max')} />}
+      {!compact && brief && !nameOnly && g.changed > 0 && <ChangedPill n={g.changed} hook="data-galaxy-changed" className={cx(auto, 'mt-1 flex w-max')} />}
       {!compact && !brief && (
         <>
           <span className="tabular mt-0.5 block text-[12px] whitespace-nowrap text-muted [text-shadow:0_1px_8px_rgba(0,0,0,.9)]">
@@ -1889,7 +2026,7 @@ function ItemNode({
   dimmed: boolean;
   /** Another system's planet while a system is entered: drawn faint, so it does not compete with the system in view. */
   away?: boolean;
-  onClick: () => void;
+  onClick: (e: React.MouseEvent) => void;
   onHover?: (on: boolean) => void;
 }) {
   const it = iv.item;
@@ -1918,7 +2055,7 @@ function ItemNode({
     <div className="group/planet anim-pop absolute" data-item={it.id} data-changed={iv.changed > 0 ? iv.changed : undefined} style={{ left: x, top: y, width: 0, height: 0, zIndex: selected ? 26 : 20 }} onPointerEnter={() => onHover?.(true)} onPointerLeave={() => onHover?.(false)}>
      <div className="absolute top-0 left-0" data-fade style={{ width: 0, height: 0, opacity: away && !selected ? AWAY_OPACITY : dimmed ? 0.22 : it.ghost ? 0.62 : 1 }}>
       {selected && <SelectedMark r={r + 9} />}
-      <button onClick={onClick} onPointerDown={(e) => e.stopPropagation()} aria-label={`${desc}. Open details.`} title={desc} className="group absolute rounded-full outline-none" style={{ left: -r - 2, top: -r - 2, width: 2 * r + 4, height: 2 * r + 4 }}>
+      <button onClick={onClick} onPointerDown={(e) => e.stopPropagation()} aria-label={`${desc}. Open details.`} title={it.open ? `${desc} — double-click to open` : desc} className="group absolute rounded-full outline-none" style={{ left: -r - 2, top: -r - 2, width: 2 * r + 4, height: 2 * r + 4 }}>
         {iv.changed > 0 && <ChangedRim d={d} n={iv.changed} />}
         {it.ring != null && (
           <svg className="absolute inset-0 -rotate-90 overflow-visible" width={2 * r + 4} height={2 * r + 4} aria-hidden>
@@ -2007,7 +2144,7 @@ function PlanetNode({
   label?: OrbitLabel;
   selected: boolean;
   dimmed: boolean;
-  onClick: () => void;
+  onClick: (e: React.MouseEvent) => void;
 }) {
   const { task, active, blocked, progress } = tv;
   const done = task.status === 'done';

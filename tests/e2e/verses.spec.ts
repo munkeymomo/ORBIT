@@ -172,6 +172,12 @@ test('a galaxy\'s words never show through the minimap', async ({ page }, info) 
   await page.waitForTimeout(700);
   const label = page.getByRole('button', { name: /^House move galaxy/ });
   const opacity = () => label.evaluate((e) => Number(getComputedStyle(e).opacity));
+  const map = page.getByRole('img', { name: /^Minimap/ });
+  // moved beside the minimap, or not drawn at all: never through it
+  const through = async () => {
+    const [a, b] = [(await label.boundingBox())!, (await map.boundingBox())!];
+    return (await opacity()) > 0 && a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  };
   expect(await opacity()).toBe(1);
   // drag the sky until House move sits under the minimap
   await page.mouse.move(900, 300);
@@ -179,7 +185,8 @@ test('a galaxy\'s words never show through the minimap', async ({ page }, info) 
   await page.mouse.move(550, 520, { steps: 5 });
   await page.mouse.move(200, 740, { steps: 5 });
   await page.mouse.up();
-  await expect.poll(opacity).toBe(0);
+  await page.waitForTimeout(300);
+  expect(await through()).toBe(false);
 });
 
 test('inside a system, the planets of its neighbours are drawn faint', async ({ page }, info) => {

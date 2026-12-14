@@ -70,7 +70,7 @@ npm run build && npm run build:single && npm run e2e:release
 
 ## Keyboard
 
-`C` capture · `/` or `⌘K` search · `1–7` views · `Space` pause/resume · `P` park · `R` resume last parked · `X` complete · `F` focus · `?` help. Universe: click to fly in, `Esc` up a level, `[` `]` previous / next galaxy or system, `0` whole universe, arrows pan, `+`/`−` zoom, double-click to zoom in.
+`C` capture · `/` or `⌘K` search · `1–7` views · `Space` pause/resume · `P` park · `R` resume last parked · `X` complete · `F` focus · `?` help. Universe: click to fly in, `Esc` up a level, `[` `]` previous / next galaxy or system, `0` whole universe, arrows pan, `+`/`−` zoom, double-click to zoom in; right-click (or `Shift+F10`) a galaxy, star or planet for what can be done with it; in the Highlight box `Enter` goes to the next match.
 
 ## Architecture
 

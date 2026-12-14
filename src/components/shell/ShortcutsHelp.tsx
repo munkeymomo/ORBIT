@@ -35,7 +35,8 @@ const GROUPS: { title: string; rows: [string[], string][] }[] = [
       [['0'], 'Whole universe'],
       [['←', '↑', '→', '↓'], 'Pan'],
       [['+', '−'], 'Zoom'],
-      [['Enter'], 'Open the focused project or task'],
+      [['Enter'], 'Go to the focused star or planet; again on a selected planet opens it'],
+      [['Shift', 'F10'], 'What can be done with it (or right-click)'],
     ],
   },
 ];
