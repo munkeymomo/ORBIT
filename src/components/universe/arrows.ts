@@ -268,21 +268,29 @@ export interface PlacedChip {
  * its curve, or just above or below it, at the first place that covers no planet, star, star name, other chip or
  * corner control; failing that, where it hides the fewest planet names (never those of the arrow's own two planets).
  * `labels` are the planet names as laid out: a name the chip sits on is returned in `hides`.
+ *
+ * Where they will not all fit (a sample that many others were made from), every chip says only what the relation is,
+ * without the two names, and one with no free place even for that is left out: its arrow is still drawn. Chips that
+ * cover each other tell nobody anything. The first chip always shows.
  */
-export function placeArrowChips(
-  chips: ChipInput[],
-  o: {
-    measure: Measure;
-    /** Measure for the semibold label. */
-    measureBold?: Measure;
-    disks: Map<string, Spot>;
-    stars?: Map<string, StarBox>;
-    /** Planet names on screen, by planet id (only those shown count). */
-    labels?: Map<string, { shown: boolean; rect: Rect }>;
-    ui?: Rect[];
-    bounds?: Rect;
-  },
-): PlacedChip[] {
+export function placeArrowChips(chips: ChipInput[], o: ChipRoom): PlacedChip[] {
+  return layChips(chips, o, false) ?? layChips(chips, o, true) ?? [];
+}
+
+interface ChipRoom {
+  measure: Measure;
+  /** Measure for the semibold label. */
+  measureBold?: Measure;
+  disks: Map<string, Spot>;
+  stars?: Map<string, StarBox>;
+  /** Planet names on screen, by planet id (only those shown count). */
+  labels?: Map<string, { shown: boolean; rect: Rect }>;
+  ui?: Rect[];
+  bounds?: Rect;
+}
+
+/** `short`: without the names. With them, null when they do not all fit. */
+function layChips(chips: ChipInput[], o: ChipRoom, short: boolean): PlacedChip[] | null {
   const bold = o.measureBold ?? ((t: string) => o.measure(t) * 1.04);
   const placed: PlacedChip[] = [];
   const rects: Rect[] = [];
@@ -295,7 +303,7 @@ export function placeArrowChips(
     const each = clamp(Math.floor(room / 2), CHIP.minTitle, CHIP.maxTitle);
     const fromText = chipTitle(c.fromTitle, each, o.measure);
     const toText = chipTitle(c.toTitle, each, o.measure);
-    const w = Math.min(CHIP.maxW, Math.ceil(o.measure(fromText)) + wl + Math.ceil(o.measure(toText)) + CHIP.padding + CHIP.gaps + CHIP.arrow + 2);
+    const w = short ? wl + CHIP.padding + CHIP.arrow + 8 : Math.min(CHIP.maxW, Math.ceil(o.measure(fromText)) + wl + Math.ceil(o.measure(toText)) + CHIP.padding + CHIP.gaps + CHIP.arrow + 2);
     const h = CHIP.h;
     const cv = c.curve;
     const at = (t: number) => {
@@ -323,8 +331,12 @@ export function placeArrowChips(
         if (!best || score < best.score) best = { x: p.x, y: p.y + dy, score, hides };
       }
     const spot = best!;
+    if (spot.score >= HARD && placed.length) {
+      if (!short) return null;
+      continue;
+    }
     rects.push({ x: spot.x - w / 2, y: spot.y - h / 2, w, h });
-    placed.push({ from: c.from, to: c.to, label: c.label, fromText, toText, full: `${c.fromTitle}  ${c.label}  →  ${c.toTitle}`, x: spot.x, y: spot.y, w, h, hides: spot.hides });
+    placed.push({ from: c.from, to: c.to, label: c.label, fromText: short ? '' : fromText, toText: short ? '' : toText, full: `${c.fromTitle}  ${c.label}  →  ${c.toTitle}`, x: spot.x, y: spot.y, w, h, hides: spot.hides });
   }
   return placed;
 }

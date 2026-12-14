@@ -1049,7 +1049,7 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
         onPointerCancel={onBgUp}
         onDoubleClick={onBgDouble}
         onContextMenu={onBodyMenu}
-        className="absolute inset-0 touch-none overflow-hidden outline-none select-none"
+        className="absolute inset-0 isolate touch-none overflow-hidden outline-none select-none" /* isolate: names and chips never sit over the panel beside the map */
         style={{ cursor: 'grab' }}
       >
         {view && (
@@ -1089,10 +1089,10 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
               className="pointer-events-none absolute z-[45] flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 overflow-hidden rounded-full border border-[#8fd8ff]/60 bg-[#060914]/95 px-2.5 text-[11.5px] whitespace-nowrap shadow-panel"
               style={{ left: c.x, top: c.y, width: c.w, height: c.h }}
             >
-              <span className="text-muted">{c.fromText}</span>
+              {c.fromText && <span className="text-muted">{c.fromText}</span>}
               <span className="font-semibold text-[#d6f1ff]">{c.label}</span>
               <span aria-hidden className="text-[#8fd8ff]">→</span>
-              <span className="text-muted">{c.toText}</span>
+              {c.toText && <span className="text-muted">{c.toText}</span>}
             </div>
           ))}
 

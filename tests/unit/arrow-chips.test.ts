@@ -73,4 +73,14 @@ describe('the arrow chip: names and place', () => {
     const overlap = Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2;
     expect(overlap).toBe(false);
   });
+
+  it('many relations of one thing: no chip covers another, they go without names, the first always shows', () => {
+    const many = Array.from({ length: 14 }, (_, i) => ({ from: `s${i}`, to: 'stock', fromTitle: `Pellet number ${i}`, toTitle: 'Stock powder', label: 'made from', curve: curve(100 + i * 4, 200 + i * 9, 420, 260) }));
+    const out = placeArrowChips(many, { measure, disks: new Map(), bounds: { x: 0, y: 0, w: 520, h: 420 } });
+    expect(out[0].from).toBe('s0');
+    expect(out.length).toBeLessThan(many.length);
+    for (const a of out) for (const b of out) if (a !== b) expect(Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2).toBe(false);
+    expect(out.length).toBeGreaterThan(2);
+    for (const c of out) expect([c.fromText, c.toText, c.full.includes('Stock powder')]).toEqual(['', '', true]);
+  });
 });
