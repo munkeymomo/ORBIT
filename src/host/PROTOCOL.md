@@ -286,6 +286,26 @@ New in this revision (additive). A host with many galaxies need not show them al
 - Each level is laid out on its own: a galaxy sits where the person put it, otherwise in the next free place among
   those shown with it. A group's body cannot be moved.
 
+## Constellations: what belongs together across verses
+
+New in this revision (additive). A verse may list constellations: an investigation, a collection, anything whose parts
+are in several galaxies or several verses.
+
+```jsonc
+// verse.constellations[i]
+{ "id": "k-autumn", "name": "Ready for autumn", "color": "#4FA3F0", "ids": ["t-liner", "s-orders"],
+  "open": { "kind": "collection", "id": "k-autumn" } }
+```
+
+- `ids` are the galaxies, systems, planets and moons of **this** verse that belong to it. A planet also counts when a
+  moon of it belongs.
+- Send every constellation in every verse, with `"ids": []` where it has nothing. One that a verse does not list has
+  gone: nothing is dimmed for it.
+- The person lights one at a time, from Filters. What belongs stays bright, the rest dims, and lines join what is lit:
+  the galaxies in the whole sky, the systems further in. It stays lit from verse to verse until it is put out. A chip
+  says how many are in the verse on screen, steps through them, and opens its page when it has `open`.
+- `host.at.constellation` lights one at the start, with or without a place to go.
+
 ## Actions
 
 New in this revision (additive): a verse, a galaxy or a system may list things the host does in a dialog of its own.

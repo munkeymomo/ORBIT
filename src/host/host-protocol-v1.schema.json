@@ -304,6 +304,19 @@
       "required": ["from", "to"],
       "additionalProperties": false
     },
+    "constellation": {
+      "description": "Things that belong together across galaxies and verses; `ids` are what this verse has of it.",
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "ids": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+        "open": { "$ref": "#/$defs/open" }
+      },
+      "required": ["id", "name", "ids"],
+      "additionalProperties": false
+    },
     "verse": {
       "type": "object",
       "properties": {
@@ -316,7 +329,8 @@
         "planets": { "type": "array", "items": { "$ref": "#/$defs/planet" } },
         "collections": { "type": "array", "items": { "$ref": "#/$defs/collection" } },
         "beacons": { "type": "array", "items": { "$ref": "#/$defs/beacon" } },
-        "arrows": { "type": "array", "items": { "$ref": "#/$defs/arrow" } }
+        "arrows": { "type": "array", "items": { "$ref": "#/$defs/arrow" } },
+        "constellations": { "type": "array", "items": { "$ref": "#/$defs/constellation" } }
       },
       "required": ["verse", "rev", "families", "galaxies", "systems", "planets"],
       "additionalProperties": false

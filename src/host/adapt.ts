@@ -11,7 +11,7 @@
  * refresh of the same verse and the sky does not jump.
  */
 import type { Group, HostRef, Placement, Priority, Project, Task } from '../types';
-import type { Also, Arrow, Attachment, AttachmentState, Beacon, Caps, Cluster, Collection, Fact, Family, Galaxy, Open, Planet, System, Verse } from './types';
+import type { Also, Arrow, Attachment, AttachmentState, Beacon, Caps, Cluster, Collection, Constellation, Fact, Family, Galaxy, Open, Planet, System, Verse } from './types';
 import { buildDepth, TOP } from './depth';
 import { findFreeSpot, nextGalaxySpot, SYSTEM_SPACING, type Pt } from '../data/layout';
 import { PROJECT_COLORS } from '../lib/colors';
@@ -81,13 +81,15 @@ export interface HostExtras {
   items: Record<string, ItemPlanet[]>;
   /** Relations between planets of this verse whose two ends it has. */
   arrows: Arrow[];
+  /** What belongs together across verses, as the host sent it. */
+  constellations: Constellation[];
 }
 
 export interface PlacedCluster extends Cluster {
   at?: Pt;
 }
 
-export const NO_EXTRAS: HostExtras = { families: {}, attachments: {}, collections: {}, beacons: [], clusters: [], items: {}, arrows: [] };
+export const NO_EXTRAS: HostExtras = { families: {}, attachments: {}, collections: {}, beacons: [], clusters: [], items: {}, arrows: [], constellations: [] };
 
 export interface AdaptedVerse {
   verseId: string;
@@ -417,7 +419,7 @@ export function adaptVerse(v: Verse, placements: Placement[], opts: AdaptOptions
     projects,
     tasks,
     deepSpace,
-    extras: { families: v.families ?? {}, attachments, collections, beacons, clusters: (v.clusters ?? []).map((c) => (groupAt.has(c.id) ? { ...c, at: groupAt.get(c.id) } : c)), items, arrows },
+    extras: { families: v.families ?? {}, attachments, collections, beacons, clusters: (v.clusters ?? []).map((c) => (groupAt.has(c.id) ? { ...c, at: groupAt.get(c.id) } : c)), items, arrows, constellations: (v.constellations ?? []).filter((c) => c && c.id && Array.isArray(c.ids)) },
     skipped,
   };
 }

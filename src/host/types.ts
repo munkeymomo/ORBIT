@@ -259,6 +259,21 @@ export interface Arrow {
   label?: string;
 }
 
+/**
+ * Things that belong together wherever they are: one investigation, one collection. The person lights one at a time;
+ * it stays lit from verse to verse, with lines between what is lit. `ids` are galaxies, systems, planets or moons of
+ * THIS verse. Send every constellation in every verse, with no ids where it has nothing: one that is missing has gone.
+ */
+export interface Constellation {
+  id: string;
+  name: string;
+  /** #rrggbb */
+  color?: string;
+  ids: string[];
+  /** Its page in the host, offered from its chip. */
+  open?: Open;
+}
+
 export interface Verse {
   verse: string;
   /** Changes whenever anything in the verse may have changed. */
@@ -271,6 +286,7 @@ export interface Verse {
   collections?: Collection[];
   beacons?: Beacon[];
   arrows?: Arrow[];
+  constellations?: Constellation[];
 }
 
 /** The fields of a task a host may let ORBIT change. */
@@ -329,6 +345,8 @@ export interface StartAt {
   galaxy?: string;
   system?: string;
   planet?: string;
+  /** Light this constellation, in whichever verse is opened. */
+  constellation?: string;
 }
 
 /** What a host puts on `window.orbitHost` (see PROTOCOL.md). */

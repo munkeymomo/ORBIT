@@ -8,7 +8,9 @@ import { localGet, localSet } from '../../lib/local';
 import { clamp, daysBetween, describeDue, fmtMinutes, toDateKey } from '../../lib/util';
 import { IconButton, Menu, cx } from '../ui/primitives';
 import { ProjectGlyph, PRIORITY_META } from '../ui/visuals';
-import { filterActive, useUniverseModel, type ItemView, type TaskView } from './model';
+import { figure, litInSky } from './constellation';
+import { ConstellationChip, ConstellationPicker } from './ConstellationChip';
+import { filterActive, useLitConstellation, useUniverseModel, type ItemView, type TaskView } from './model';
 import { useAbilities } from '../../host/useAbilities';
 import type { MoonSet } from '../../host/adapt';
 import { ChangedBadge, ChangedPill, ChangedRim, NotEqual } from './ChangedMark';
@@ -162,7 +164,9 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
   const anim = useRef<number | null>(null);
   const saveTimer = useRef<number | null>(null);
 
-  const dim = filterActive(filter);
+  const constellation = useLitConstellation();
+  // one the host no longer has puts nothing out
+  const dim = filterActive(constellation || !filter.constellation ? filter : { ...filter, constellation: null });
   const spaceDrag = drag?.kind === 'system' ? { kind: 'system' as const, id: drag.id, wx: drag.wx, wy: drag.wy } : drag;
   /* Depth (host/depth.ts): the sky holds one scope at a time. A scope belongs to its verse, and must still be there
      after a refresh; otherwise it is the top. */
@@ -206,7 +210,7 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
     () => {
       const q = filter.query.trim().toLowerCase();
       // a galaxy whose own name matches the highlight stays lit, whatever it holds
-      const named = new Set(q ? groups.filter((g) => g.name.toLowerCase().includes(q)).map((g) => g.id) : []);
+      const named = new Set(q ? groups.filter((g) => g.name.toLowerCase().includes(q)).map((g) => g.id) : constellation?.ids);
       const built = buildSpace(shownModel, shownGroups, deepSpace, dim, spaceDrag, extras).map((g) => (named.has(g.id) ? { ...g, matches: true } : g));
       if (!depth.deep) return built;
       // a closed group stands for what is inside it: something that changed there, or that matches the highlight
@@ -225,7 +229,7 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
       });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [shownModel, shownGroups, deepSpace, dim, filter.query, groups, extras, depth, model, drag?.kind, drag?.id, drag && 'wx' in drag ? drag.wx : drag?.x, drag && 'wy' in drag ? drag.wy : drag?.y],
+    [shownModel, shownGroups, deepSpace, dim, constellation, filter.query, groups, extras, depth, model, drag?.kind, drag?.id, drag && 'wx' in drag ? drag.wx : drag?.x, drag && 'wy' in drag ? drag.wy : drag?.y],
   );
   const galaxiesRef = useRef(galaxies);
   galaxiesRef.current = galaxies;
@@ -962,6 +966,27 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
     if (reach(t)) flyTo(t);
     select(f.planet ?? null);
   };
+  // the lit constellation: what of it is in this verse (the chip steps through it), and its figure in this sky
+  const litHere = useMemo(() => litInSky(constellation ? new Set(constellation.ids) : null, filter.showFinished ? groups : groups.filter((g) => !g.host?.finished), model), [constellation, groups, filter.showFinished, model]);
+  const [litAt, setLitAt] = useState(-1);
+  useEffect(() => setLitAt(-1), [filter.constellation, verseShown]);
+  const stepLit = (dir: 1 | -1) => {
+    if (!litHere.length) return;
+    const i = litAt < 0 ? (dir === 1 ? 0 : litHere.length - 1) : (litAt + dir + litHere.length) % litHere.length;
+    const f = litHere[i];
+    setLitAt(i);
+    const t: Target = { kind: f.kind, id: f.id };
+    if (reach(t)) flyTo(t);
+    select(f.planet ?? { type: f.kind === 'galaxy' ? 'group' : 'project', id: f.id });
+  };
+  const chart = useMemo(() => {
+    if (!constellation) return undefined;
+    const stars =
+      level === 'universe'
+        ? galaxies.filter((g) => g.matches).map((g) => ({ x: g.x, y: g.y, r: g.r * 1.06 }))
+        : galaxies.flatMap((g) => g.systems.filter((s) => s.pv.matches).map((s) => ({ x: s.x, y: s.y, r: s.pv.radius + 26 })));
+    return { hex: constellation.color ?? '#4FA3F0', stars, lines: figure(stars) };
+  }, [constellation, galaxies, level]);
   // a narrow canvas (e.g. with the detail panel open): the toolbar keeps to one row with icons
   const compact = size.w > 0 && size.w < 1180;
   const mini = minimapSize(size.w);
@@ -1065,6 +1090,7 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
             draggingId={drag?.kind === 'system' ? drag.id : null}
             families={families}
             clusters={clusters}
+            figure={chart}
             layers={layers}
             planetLabels={words.planets}
             crowded={words.crowded}
@@ -1264,7 +1290,7 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
                     label={words.planets.get(tv.task.id)}
                     selected={selection?.type === 'task' && selection.id === tv.task.id}
                     away={!!ctx.system && ctx.system.pv.project.id !== s.pv.project.id}
-                    dimmed={dim && (!s.pv.matches || ((!!query || !!filter.uses || filter.hasChanged) && !tv.matches))}
+                    dimmed={dim && (!s.pv.matches || ((!!query || !!filter.uses || filter.hasChanged || !!constellation) && !tv.matches))}
                     onClick={(e) => onPlanetClick(s, tv.task.id, e)}
                     onHover={(on) => setHovered(on ? tv.task.id : null)}
                   />
@@ -1287,7 +1313,7 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
                     label={words.planets.get(iv.item.id)}
                     selected={selection?.type === 'item' && selection.id === iv.item.id}
                     away={!!ctx.system && ctx.system.pv.project.id !== s.pv.project.id}
-                    dimmed={dim && (!s.pv.matches || ((!!query || filter.hasChanged) && !iv.matches))}
+                    dimmed={dim && (!s.pv.matches || ((!!query || filter.hasChanged || !!constellation) && !iv.matches))}
                     onClick={(e) => onItemClick(s, iv.item.id, e)}
                     onHover={(on) => setHovered(on ? iv.item.id : null)}
                   />,
@@ -1504,6 +1530,7 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
         </div>
       </div>
       {can.hosted && <VerseBar ctxGalaxy={ctx.galaxy && !ctx.galaxy.virtual ? ctx.galaxy.id : scope === TOP ? null : scope.startsWith('g:') ? scope.slice(2) : scope} ctxSystem={ctx.system && !ctx.system.portal ? ctx.system.pv.project.id : null} compact={compact} />}
+      {constellation && <ConstellationChip of={constellation} here={litHere.length} at={litAt} onStep={stepLit} />}
       </div>
 
       {view && galaxies.length > 0 && <Minimap galaxies={galaxies} view={view} size={size} W={mini.w} H={mini.h} onFly={flyTo} onPan={(v) => { locked.current = null; animateTo(v); }} />}
@@ -2298,6 +2325,7 @@ function FiltersButton({ hosted = false, hasFinished = false, compact = false }:
   const setFilter = useOrbit((s) => s.setFilter);
   const attachments = useOrbit((s) => s.host?.attachments);
   const families = useOrbit((s) => s.host?.families);
+  const constellation = useLitConstellation();
   // everything any task uses, once each, for "Uses …"
   const usable = useMemo(() => {
     const m = new Map<string, { id: string; label: string; family: string }>();
@@ -2327,7 +2355,7 @@ function FiltersButton({ hosted = false, hasFinished = false, compact = false }:
     ['showDone', 'Show done', 'Include completed tasks'],
     ...(hosted && hasFinished ? ([['showFinished', 'Show finished', 'Include galaxies marked finished']] as [Toggle, string, string][]) : []),
   ];
-  const count = rows.filter(([k]) => k !== 'showDone' && k !== 'showFinished' && filter[k]).length + (filter.uses ? 1 : 0);
+  const count = rows.filter(([k]) => k !== 'showDone' && k !== 'showFinished' && filter[k]).length + (filter.uses ? 1 : 0) + (constellation ? 1 : 0);
   return (
     <div ref={ref} className="relative">
       <button
@@ -2351,6 +2379,7 @@ function FiltersButton({ hosted = false, hasFinished = false, compact = false }:
               </span>
             </button>
           ))}
+          {hosted && <ConstellationPicker />}
           {hosted && usable.length > 0 && (
             <label className="mt-1 block border-t border-line px-2.5 pt-2.5 pb-1.5">
               <span className="block text-sm font-medium">Uses…</span>

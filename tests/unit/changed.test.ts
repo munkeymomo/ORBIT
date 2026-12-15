@@ -10,7 +10,7 @@ import type { Attachment, Planet, Verse } from '../../src/host/types';
 import type { UniverseFilter } from '../../src/store/store';
 
 const TODAY = '2026-11-10';
-const FILTER: UniverseFilter = { query: '', dueSoon: false, highPriority: false, parkedOnly: false, showDone: false, groupId: null, hasLinked: false, hasChanged: false, uses: null, showFinished: false };
+const FILTER: UniverseFilter = { query: '', dueSoon: false, highPriority: false, parkedOnly: false, showDone: false, groupId: null, hasLinked: false, hasChanged: false, uses: null, constellation: null, showFinished: false };
 const can = abilities({ protocol: 1, host: { name: 'Host' }, caps: {}, verses: [{ id: 'v', name: 'V', plain: 'p', legend: 'l', editable: false }] });
 
 const moon = (id: string, changed = false): Attachment => ({ id, kind: 'k', family: 'f', label: id, state: 'live', ...(changed ? { flag: 'changed' as const } : {}) });

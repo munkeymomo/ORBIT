@@ -119,6 +119,8 @@ export interface UniverseFilter {
   hasChanged: boolean;
   /** Hosted: highlight every task that uses this attachment (by id). */
   uses: string | null;
+  /** Hosted: the constellation that is lit (its id). It stays lit in every verse until it is put out. */
+  constellation: string | null;
   /** Hosted: show galaxies the host marks finished. */
   showFinished: boolean;
 }
@@ -803,6 +805,7 @@ export function createOrbitStore(deps: StoreDeps = {}): StoreApi<OrbitState> {
       }
       if (!at || typeof at !== 'object') return;
       const id = (x: unknown) => (typeof x === 'string' && x ? x : null);
+      if (id(at.constellation)) get().setFilter({ constellation: at.constellation! });
       const sky = get().host?.sky;
       if (sky) {
         // a verse other than the work verse opened first: its planets are items
@@ -883,7 +886,7 @@ export function createOrbitStore(deps: StoreDeps = {}): StoreApi<OrbitState> {
       confirmReq: null,
       toasts: [],
       expanded: [],
-      filter: { query: '', dueSoon: false, highPriority: false, parkedOnly: false, showDone: false, groupId: null, hasLinked: false, hasChanged: false, uses: null, showFinished: false },
+      filter: { query: '', dueSoon: false, highPriority: false, parkedOnly: false, showDone: false, groupId: null, hasLinked: false, hasChanged: false, uses: null, constellation: null, showFinished: false },
       cycle: 0,
       lastFocusEnd: null,
       dayDate: toDateKey(now()),

@@ -62,7 +62,7 @@ function timeout<T>(p: Promise<T>, ms: number): Promise<T> {
 }
 
 function startAtParam(v: string | null): StartAt | undefined {
-  const m = v?.match(/^(verse|galaxy|system|planet):(.+)$/);
+  const m = v?.match(/^(verse|galaxy|system|planet|constellation):(.+)$/);
   return m ? { [m[1]]: m[2] } : undefined;
 }
 
@@ -90,7 +90,7 @@ export async function detectHost(win: Window = window, opts: { timeoutMs?: numbe
         // the editable demo keeps ORBIT's own records too, unless `&personal=0`
         personal: editable && p.get('personal') !== '0',
         adopt: adopt === 'some' || adopt === 'cancel' || adopt === 'fail' ? adopt : 'all',
-        // `&at=galaxy:<id>`, `system:<id>`, `planet:<id>` or `verse:<id>`: where to go first (host.at)
+        // `&at=galaxy:<id>`, `system:<id>`, `planet:<id>`, `verse:<id>` or `constellation:<id>`: where to go first (host.at)
         at: startAtParam(p.get('at')),
         // `&depth=1`: groups that are gone into, and a galaxy inside a galaxy (PROTOCOL.md, "Depth")
         depth: p.get('depth') === '1',

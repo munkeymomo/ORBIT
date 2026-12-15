@@ -3,9 +3,12 @@ import type { Project, Task } from '../../types';
 import { useOrbit, type UniverseFilter } from '../../store/store';
 import type { ItemPlanet, MoonSet } from '../../host/adapt';
 import { abilities, may, type HostAbilities } from '../../host/caps';
+import type { Constellation } from '../../host/types';
+import { shownExtras } from '../../store/shown';
 import { projectStats, type ProjectStats } from '../../store/selectors';
 import { isBlocked, taskProgress } from '../../lib/scoring';
 import { clamp, daysBetween, toDateKey } from '../../lib/util';
+import { litPlanet } from './constellation';
 import { changedInSystem, changedMoons, type ChangedIn } from '../../host/changed';
 
 export interface TaskView {
@@ -82,7 +85,12 @@ function taskPasses(t: Task, f: UniverseFilter, today: string, moons?: MoonSet):
 }
 
 export function filterActive(f: UniverseFilter) {
-  return !!(f.query.trim() || f.dueSoon || f.highPriority || f.parkedOnly || f.groupId || f.hasLinked || f.uses || f.hasChanged);
+  return !!(f.query.trim() || f.dueSoon || f.highPriority || f.parkedOnly || f.groupId || f.hasLinked || f.uses || f.hasChanged || f.constellation);
+}
+
+/** The constellation that is lit, as the verse on screen has it; undefined when none is, or the host no longer has it. */
+export function useLitConstellation(): Constellation | undefined {
+  return useOrbit((s) => (s.filter.constellation ? shownExtras(s)?.constellations.find((c) => c.id === s.filter.constellation) : undefined));
 }
 
 const NO_TASKS: Task[] = [];
@@ -102,11 +110,13 @@ export function useUniverseModel(): ProjectView[] {
   const activeTaskId = useOrbit((s) => s.focus?.taskId ?? null);
   const attachments = useOrbit((s) => (s.host?.sky ? NO_MOONS : (s.host?.attachments ?? NO_MOONS)));
   const info = useOrbit((s) => s.host?.info);
+  const constellation = useLitConstellation();
+  const lit = useMemo(() => (constellation ? new Set(constellation.ids) : null), [constellation]);
   const today = toDateKey(Date.now());
 
   return useMemo(
-    () => buildModel({ projects, tasks, filter, activeTaskId, today, attachments, items, readOnly: !!sky, can: abilities(info) }),
-    [projects, tasks, filter, activeTaskId, today, attachments, items, sky, info],
+    () => buildModel({ projects, tasks, filter, activeTaskId, today, attachments, items, readOnly: !!sky, can: abilities(info), lit }),
+    [projects, tasks, filter, activeTaskId, today, attachments, items, sky, info, lit],
   );
 }
 
@@ -123,6 +133,7 @@ export function buildModel({
   items = {},
   readOnly = false,
   can = abilities(null),
+  lit = null,
 }: {
   projects: Project[];
   tasks: Task[];
@@ -135,6 +146,8 @@ export function buildModel({
   /** A verse that is not the work verse: nothing can be added to its systems. */
   readOnly?: boolean;
   can?: HostAbilities;
+  /** What of the lit constellation is in this verse (null: none is lit). */
+  lit?: ReadonlySet<string> | null;
 }): ProjectView[] {
   {
     const q = filter.query.trim().toLowerCase();
@@ -163,7 +176,7 @@ export function buildModel({
         const nameHit = !!q && project.name.toLowerCase().includes(q);
         const tv: TaskView[] = visible.map((task) => ({
           task,
-          matches: (!q || nameHit || task.title.toLowerCase().includes(q) || task.notes.toLowerCase().includes(q)) && (!filter.uses || usesIt(task.id)) && (!filter.hasChanged || changedMoons(attachments[task.id]).length > 0),
+          matches: (!q || nameHit || task.title.toLowerCase().includes(q) || task.notes.toLowerCase().includes(q)) && (!filter.uses || usesIt(task.id)) && (!filter.hasChanged || changedMoons(attachments[task.id]).length > 0) && (!lit || litPlanet(lit, task.id, attachments[task.id])),
           blocked: task.status !== 'done' && isBlocked(task, byId).length > 0,
           active: task.id === activeTaskId,
           progress: taskProgress(task),
@@ -177,7 +190,7 @@ export function buildModel({
           .sort((a, b) => Number(a.item.ghost) - Number(b.item.ghost) || ITEM_STATE_ORDER[a.item.state] - ITEM_STATE_ORDER[b.item.state] || a.i - b.i)
           .map(({ item }) => ({
             item,
-            matches: (!q || nameHit || item.title.toLowerCase().includes(q) || (item.sub ?? '').toLowerCase().includes(q)) && (!filter.hasChanged || (!item.ghost && changedMoons(item.moons).length > 0)),
+            matches: (!q || nameHit || item.title.toLowerCase().includes(q) || (item.sub ?? '').toLowerCase().includes(q)) && (!filter.hasChanged || (!item.ghost && changedMoons(item.moons).length > 0)) && (!lit || litPlanet(lit, item.id, item.moons)),
             changed: item.ghost ? 0 : changedMoons(item.moons).length,
           }));
         const itemHit = !!q && iv.some((x) => x.item.title.toLowerCase().includes(q) || (x.item.sub ?? '').toLowerCase().includes(q));
@@ -188,7 +201,8 @@ export function buildModel({
         const usesOk = !filter.uses || tv.some((t) => t.uses);
         const changed = changedInSystem(project.id, own, attachments, items[project.id] ?? []);
         const changedOk = !filter.hasChanged || changed.planets.length > 0;
-        const matches = groupOk && structuralOk && usesOk && changedOk && (!q || nameHit || queryHit || tv.some((t) => t.matches && !!q));
+        const litOk = !lit || lit.has(project.id) || own.some((t) => litPlanet(lit, t.id, attachments[t.id])) || iv.some((x) => litPlanet(lit, x.item.id, x.item.moons));
+        const matches = groupOk && structuralOk && usesOk && changedOk && litOk && (!q || nameHit || queryHit || tv.some((t) => t.matches && !!q));
         return {
           project,
           stats: projectStats(project.id, tasks, today),

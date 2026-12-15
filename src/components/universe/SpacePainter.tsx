@@ -8,6 +8,7 @@ import type { MoonSet } from '../../host/adapt';
 import type { Prefs } from '../../types';
 import type { LabelSide, OrbitLabel } from './labels';
 import type { ArrowCurve } from './arrows';
+import type { Star } from './constellation';
 
 /** Fixed space palette: the Universe is always night sky, in either app theme. */
 const SPACE = {
@@ -43,6 +44,7 @@ export function SpacePainter({
   draggingId,
   families = {},
   clusters = [],
+  figure,
   layers = { moons: true, belts: true, beacons: true },
   planetLabels,
   crowded,
@@ -73,6 +75,8 @@ export function SpacePainter({
   families?: Record<string, Family>;
   /** Hosted: groups of galaxies that belong together (drawn as faint constellations at universe level). */
   clusters?: Cluster[];
+  /** Hosted: the lit constellation in this sky: its stars (world units), and the lines between them. */
+  figure?: { hex: string; stars: Star[]; lines: [number, number][] };
   layers?: Prefs['layers'];
   dropTarget: string | null;
   draggingId: string | null;
@@ -152,6 +156,9 @@ export function SpacePainter({
 
     const fade = galaxyFade(k);
     const toS = (wx: number, wy: number) => [wx * k + view.x, wy * k + view.y] as const;
+
+    /* the lit constellation: a line between each two of its stars that are joined, under everything else */
+    if (figure) drawFigure(g, figure, toS, k);
 
     /* clusters: faint constellation lines between galaxies that belong together, and the cluster's name */
     if (universeLevel && clusters.length) drawClusters(g, clusters, galaxies, toS, k, galaxyBoxes);
@@ -470,7 +477,7 @@ export function SpacePainter({
     vg.addColorStop(1, 'rgba(0,0,0,0.45)');
     g.fillStyle = vg;
     g.fillRect(0, 0, w, h);
-  }, [view, size, galaxies, dim, today, showDeps, universeLevel, dropTarget, draggingId, families, clusters, layers, planetLabels, crowded, arrows, arrowFocus, focusSystem]);
+  }, [view, size, galaxies, dim, today, showDeps, universeLevel, dropTarget, draggingId, families, clusters, figure, layers, planetLabels, crowded, arrows, arrowFocus, focusSystem]);
 
   return <canvas ref={ref} data-sky className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden />;
 }
@@ -570,6 +577,35 @@ function drawSurveyRing(g: CanvasRenderingContext2D, cx: number, cy: number, sr:
  * Galaxies that belong together (a cluster): one faint outline around all of them and their names, with the
  * cluster's name on the outline at the top, so it reads as "these belong together" and not as one galaxy's label.
  */
+function drawFigure(g: CanvasRenderingContext2D, f: { hex: string; stars: Star[]; lines: [number, number][] }, toS: (x: number, y: number) => readonly [number, number], k: number) {
+  g.save();
+  g.lineCap = 'round';
+  const at = f.stars.map((s) => ({ p: toS(s.x, s.y), r: Math.max(6, s.r * k) }));
+  for (const [a, b] of f.lines) {
+    const [p, q] = [at[a], at[b]];
+    const d = Math.hypot(q.p[0] - p.p[0], q.p[1] - p.p[1]);
+    if (d <= p.r + q.r) continue; // they touch: no line to see
+    const u = [(q.p[0] - p.p[0]) / d, (q.p[1] - p.p[1]) / d];
+    g.beginPath();
+    g.moveTo(p.p[0] + u[0] * p.r, p.p[1] + u[1] * p.r);
+    g.lineTo(q.p[0] - u[0] * q.r, q.p[1] - u[1] * q.r);
+    g.strokeStyle = rgba(f.hex, 0.22);
+    g.lineWidth = 6;
+    g.stroke();
+    g.strokeStyle = rgba(f.hex, 0.9);
+    g.lineWidth = 1.6;
+    g.stroke();
+  }
+  for (const s of at) {
+    g.beginPath();
+    g.arc(s.p[0], s.p[1], s.r, 0, Math.PI * 2);
+    g.strokeStyle = rgba(f.hex, 0.75);
+    g.lineWidth = 1.4;
+    g.stroke();
+  }
+  g.restore();
+}
+
 function drawClusters(g: CanvasRenderingContext2D, clusters: Cluster[], galaxies: GalaxyPlace[], toS: (x: number, y: number) => readonly [number, number], k: number, boxes?: Map<string, { x: number; y: number; w: number; h: number }>) {
   // every galaxy's name and counts: a cluster's name goes where it covers none of them
   g.save();

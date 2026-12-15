@@ -40,6 +40,8 @@ const GALAXIES: { id: string; name: string; color: string; cluster: string }[] =
   { id: 'g-bakery', name: 'Bakery', color: 'coral', cluster: 'c-trade' },
   { id: 'g-market', name: 'Saturday market stall', color: 'violet', cluster: 'c-trade' },
 ];
+/** What belongs together across the verses: each verse says what it has of it. */
+export const AUTUMN = { id: 'k-autumn', name: 'Ready for autumn', color: '#43D29B', open: { kind: 'collection', id: 'k-autumn' } };
 const CLUSTERS = [
   { id: 'c-home', name: 'Around the house' },
   { id: 'c-trade', name: 'Trade and markets' },
@@ -194,6 +196,7 @@ function thingsVerse(): Verse {
     rev: '1',
     families: THING_FAMILIES,
     clusters: CLUSTERS,
+    constellations: [{ ...AUTUMN, ids: ['i-larch', 'i-rye'] }],
     galaxies: GALAXIES.map((g) => ({ ...g, chip: 'Tools & materials', also: galaxyAlso(g.id, 'things') })),
     systems,
     planets,
@@ -278,6 +281,7 @@ function notesVerse(now: number): Verse {
     rev: '1',
     families: NOTE_FAMILIES,
     clusters: CLUSTERS,
+    constellations: [{ ...AUTUMN, ids: ['n-pond', 'n-rye'] }],
     galaxies: GALAXIES.map((g) => ({ ...g, chip: 'Notebooks', also: galaxyAlso(g.id, 'notes') })),
     systems,
     planets,
@@ -323,6 +327,7 @@ function mapVerse(main: Verse): Verse {
     rev: '1',
     families: { plan: { label: 'Plans', color: '#a99bff' } },
     clusters: CLUSTERS,
+    constellations: [{ ...AUTUMN, ids: [] }],
     galaxies: GALAXIES.map((g): Galaxy => ({ ...g, chip: 'Overview', also: galaxyAlso(g.id, 'map'), actions: [{ id: 'galaxy-summary', label: 'Print a summary…' }] })),
     systems,
     planets,

@@ -19,7 +19,7 @@
 import { MemoryAdapter } from '../data/storage';
 import { addDays, toDateKey } from '../lib/util';
 import type { AdoptBatch, AdoptResult, StartAt, Attachment, Beacon, Caps, Collection, Galaxy, Handshake, HostTasks, OrbitHost, Planet, System, Unchanged, Verse } from './types';
-import { demoAction, otherVerses, VERSE_INFO } from './demoVerses';
+import { AUTUMN, demoAction, otherVerses, VERSE_INFO } from './demoVerses';
 
 export interface FakeHost extends OrbitHost {
   store: MemoryAdapter;
@@ -282,6 +282,7 @@ export function demoVerse(now = Date.now()): Verse {
     planets,
     collections,
     beacons,
+    constellations: [{ ...AUTUMN, ids: ['t-liner', 's-orders'] }],
   };
 }
 
