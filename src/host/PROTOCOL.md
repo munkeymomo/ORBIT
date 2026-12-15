@@ -298,7 +298,7 @@ are in several galaxies or several verses.
 ```
 
 - `ids` are the galaxies, systems, planets and moons of **this** verse that belong to it. A planet also counts when a
-  moon of it belongs.
+  moon of it belongs. A group, a galaxy and the way into one are lit for what is inside them.
 - Send every constellation in every verse, with `"ids": []` where it has nothing. One that a verse does not list has
   gone: nothing is dimmed for it.
 - The person lights one at a time, from Filters. What belongs stays bright, the rest dims, and lines join what is lit:

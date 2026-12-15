@@ -100,7 +100,7 @@ describe('the protocol', () => {
     expect(store.getState().filter.constellation).toBe('k-autumn');
     expect(store.getState().flight).toMatchObject({ kind: 'galaxy', id: 'g-garden' });
     await store.getState().showVerse('notes');
-    expect(store.getState().host!.sky!.constellations[0].ids).toEqual(['n-pond', 'n-rye']);
+    expect(store.getState().host!.sky!.constellations[0].ids).toEqual(['n-pond', 'n-pitch']);
     expect(store.getState().filter.constellation).toBe('k-autumn');
   });
 });

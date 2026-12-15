@@ -281,7 +281,7 @@ function notesVerse(now: number): Verse {
     rev: '1',
     families: NOTE_FAMILIES,
     clusters: CLUSTERS,
-    constellations: [{ ...AUTUMN, ids: ['n-pond', 'n-rye'] }],
+    constellations: [{ ...AUTUMN, ids: ['n-pond', 'n-pitch'] }],
     galaxies: GALAXIES.map((g) => ({ ...g, chip: 'Notebooks', also: galaxyAlso(g.id, 'notes') })),
     systems,
     planets,

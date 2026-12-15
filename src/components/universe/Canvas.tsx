@@ -16,7 +16,7 @@ import type { MoonSet } from '../../host/adapt';
 import { ChangedBadge, ChangedPill, ChangedRim, NotEqual } from './ChangedMark';
 import { changedText } from '../../host/changed';
 import type { Also, Arrow, Beacon, Cluster, Family, HostAction, Open } from '../../host/types';
-import { buildDepth, TOP, type Depth } from '../../host/depth';
+import { buildDepth, galaxyScope, TOP, type Depth } from '../../host/depth';
 import type { Group } from '../../types';
 import { verseSwitch } from '../../host/verses';
 import { arrowCurves, placeArrowChips, planetSpots, starBoxes, type PlacedChip } from './arrows';
@@ -215,8 +215,18 @@ export function UniverseCanvas({ onNewSystem, onNewGalaxy }: { onNewSystem: (gal
       if (!depth.deep) return built;
       // a closed group stands for what is inside it: something that changed there, or that matches the highlight
       // or a filter, is still seen from outside
+      // and so is a galaxy, and the way into it, for what is in the galaxies inside it
+      const hits = new Set([...named, ...(dim ? model.filter((pv) => pv.matches && pv.project.groupId).map((pv) => pv.project.groupId!) : [])]);
+      const deepHit = (id: string) => depth.under(galaxyScope(id)).some((x) => hits.has(x));
       return built.map((g) => {
-        if (!g.host?.closed) return g;
+        if (!g.host?.closed) {
+          if (!dim) return g;
+          const systems = g.systems.map((s) => {
+            const to = s.portal?.verse === verseShown ? s.portal.galaxy : undefined;
+            return to && !s.pv.matches && (hits.has(to) || deepHit(to)) ? { ...s, pv: { ...s.pv, matches: true } } : s;
+          });
+          return { ...g, systems, matches: g.matches || deepHit(g.id) };
+        }
         const inside = new Set(depth.under(g.id));
         const within = model.filter((pv) => !!pv.project.groupId && inside.has(pv.project.groupId));
         return {
