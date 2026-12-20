@@ -116,7 +116,8 @@
             "work": { "type": "boolean", "description": "The host keeps working state (parking, sessions, the day plan) for its tasks." },
             "pick": { "type": "array", "items": { "type": "string" }, "description": "Families host.pick() answers." },
             "actions": { "type": "array", "items": { "type": "string" }, "description": "Ids host.action() answers." },
-            "adopt": { "type": "boolean", "description": "host.adopt() takes ORBIT's own systems and their tasks (\"Move to <host>…\"). Used together with personal and work." }
+            "adopt": { "type": "boolean", "description": "host.adopt() takes ORBIT's own systems and their tasks (\"Move to <host>…\"). Used together with personal and work." },
+            "chrome": { "type": "boolean", "description": "The host draws the way between views and the focus bar itself: ORBIT leaves out its rail and its dock." }
           },
           "additionalProperties": false
         },

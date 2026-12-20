@@ -4,6 +4,7 @@ import type { ViewName } from './types';
 import { useHotkeys, useIsPhone, useMediaQuery } from './lib/hooks';
 import { localSet } from './lib/local';
 import { parkedTasks } from './store/selectors';
+import { useAbilities } from './host/useAbilities';
 import { NavRail } from './components/shell/NavRail';
 import { TopBar } from './components/shell/TopBar';
 import { TabBar } from './components/shell/TabBar';
@@ -174,6 +175,7 @@ function CurrentView() {
 export default function App() {
   const ready = useOrbit((s) => s.ready);
   const hosted = useOrbit((s) => !!s.host);
+  const chrome = useAbilities().chrome;
   const phone = useIsPhone();
   useThemeAndMotion();
   useHashRoute();
@@ -191,7 +193,7 @@ export default function App() {
 
   return (
     <div className="flex h-full overflow-hidden">
-      {!phone && <NavRail />}
+      {!phone && !chrome && <NavRail />}
       <div className="relative flex min-w-0 flex-1 flex-col">
         {/* Embedded, the host shows its own header; search stays on / and in the Universe toolbar. */}
         {!hosted && <TopBar />}
@@ -200,7 +202,7 @@ export default function App() {
         <main id="main" className="relative min-h-0 flex-1 overflow-hidden">
           <CurrentView />
         </main>
-        {phone ? <MobileDock /> : <Dock />}
+        {phone ? <MobileDock /> : !chrome && <Dock />}
         {phone && <TabBar />}
         <Toasts />
       </div>

@@ -30,13 +30,15 @@ export interface HostAbilities {
   adopt: boolean;
   /** Set while the host refuses changes; the text says why. */
   locked?: string;
+  /** The host draws the rail between views and the focus bar: ORBIT draws neither. */
+  chrome: boolean;
   /** "Open in <host>" */
   openLabel: string;
   /** Where host records are kept, e.g. "Kept by <host>". */
   storedLabel: string;
 }
 
-export const STANDALONE: HostAbilities = { hosted: false, name: 'ORBIT', write: true, personal: true, work: true, capture: true, plans: true, adopt: false, openLabel: '', storedLabel: '' };
+export const STANDALONE: HostAbilities = { hosted: false, name: 'ORBIT', write: true, personal: true, work: true, capture: true, plans: true, adopt: false, chrome: false, openLabel: '', storedLabel: '' };
 
 export function abilities(info: Handshake | null | undefined): HostAbilities {
   if (!info) return STANDALONE;
@@ -54,6 +56,7 @@ export function abilities(info: Handshake | null | undefined): HostAbilities {
     // the tasks handed over keep their working state with the host's: so `work` is needed too
     adopt: !!info.caps?.adopt && BUILD_SUPPORTS.adopt && personal && work,
     locked: typeof info.locked === 'string' && info.locked.trim() ? info.locked.trim() : undefined,
+    chrome: !!info.caps?.chrome,
     openLabel: info.labels?.open?.trim() || `Open in ${name}`,
     storedLabel: info.labels?.stored?.trim() || `Kept by ${name}`,
   };

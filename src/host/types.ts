@@ -89,6 +89,8 @@ export interface HostCaps {
   actions?: string[];
   /** host.adopt() takes ORBIT's own systems ("Move to <host>…"). */
   adopt?: boolean;
+  /** The host draws the way between views and the focus bar itself: ORBIT leaves out its rail and its dock. */
+  chrome?: boolean;
 }
 
 export interface Handshake {

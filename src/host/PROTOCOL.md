@@ -159,6 +159,13 @@ working state for them as well as for host tasks. A host-owned record never goes
 - **Erase** is `store.replaceAll()` with an empty snapshot that keeps only the theme preference. Host records
   are never touched by either.
 
+## A host that draws its own navigation (`caps.chrome`)
+
+With `caps.chrome` the host draws the way between ORBIT's views and the focus bar itself, beside the frame:
+ORBIT then leaves out its rail and its dock, and the host moves between views by setting the frame's hash
+(`#today`, `#focus`, `#inbox`, `#next`, `#insights`, `#preferences`, `#universe`), which ORBIT also writes when the
+view changes another way (a key, a link), so the host can follow it. Without the flag nothing changes.
+
 ## Handing a system to the host (`caps.adopt`)
 
 With `caps.adopt` (together with `caps.personal` and `caps.work`) and an `adopt` method, a system of ORBIT's own
